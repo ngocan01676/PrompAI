@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate EMS script: send N identical commands to one NE."""
+"""Generate EMS batch script with repeated commands on one or many NEs."""
 
 import argparse
 from pathlib import Path
@@ -14,19 +14,22 @@ def build_command(command: str, ne: str, extra_params: str | None = None) -> str
     return f"{line};"
 
 
+def ne_name(prefix: str, index: int, width: int) -> str:
+    return f"{prefix}{index:0{width}d}"
+
+
 def generate_script(
     command: str,
-    ne: str,
-    count: int,
+    nes: list[str],
     extra_params: str | None = None,
 ) -> str:
-    cmd_line = build_command(command, ne, extra_params)
-    return "\n".join(cmd_line for _ in range(count)) + "\n"
+    lines = [build_command(command, ne, extra_params) for ne in nes]
+    return "\n".join(lines) + "\n"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Generate EMS batch script for repeated commands on one NE."
+        description="Generate EMS batch script for commands on one or many NEs."
     )
     parser.add_argument(
         "--command",
@@ -35,14 +38,35 @@ def main() -> None:
     )
     parser.add_argument(
         "--ne",
-        required=True,
-        help='Target NE, e.g. 172.16.31.212 or gHI02207 or per_Gnb0173',
+        help='Single NE for repeat mode, e.g. 172.16.31.212 or per_Gnb0173',
+    )
+    parser.add_argument(
+        "--ne-prefix",
+        help='NE name prefix for list mode, e.g. "per_Gnb" -> per_Gnb0001..per_Gnb0100',
+    )
+    parser.add_argument(
+        "--start",
+        type=int,
+        default=1,
+        help="Start index for NE list mode (default: 1)",
+    )
+    parser.add_argument(
+        "--end",
+        type=int,
+        default=100,
+        help="End index for NE list mode (default: 100)",
+    )
+    parser.add_argument(
+        "--pad",
+        type=int,
+        default=4,
+        help="Zero-pad width for NE index (default: 4)",
     )
     parser.add_argument(
         "--count",
         type=int,
         default=100,
-        help="Number of repeated commands (default: 100)",
+        help="Repeat count when using --ne (default: 100)",
     )
     parser.add_argument(
         "--extra",
@@ -58,10 +82,20 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    content = generate_script(args.command, args.ne, args.count, args.extra)
+    if args.ne_prefix:
+        nes = [
+            ne_name(args.ne_prefix, i, args.pad)
+            for i in range(args.start, args.end + 1)
+        ]
+    elif args.ne:
+        nes = [args.ne] * args.count
+    else:
+        parser.error("Provide --ne-prefix for list mode or --ne for repeat mode.")
+
+    content = generate_script(args.command, nes, args.extra)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(content, encoding="utf-8")
-    print(f"Generated {args.count} commands -> {args.output}")
+    print(f"Generated {len(nes)} commands -> {args.output}")
 
 
 if __name__ == "__main__":
