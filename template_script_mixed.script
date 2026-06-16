@@ -1,0 +1,6 @@
+# Template script - mixed commands (same NE)
+# Replace gHI02207 with your target NE, e.g. per_Gnb0173
+
+RST SW: ne = gHI02207;
+SHW CELL: ne = gHI02207;
+SHW BININFO: ne = gHI02207, CardType= CU;
